@@ -1,5 +1,6 @@
 from groq import Groq
 
+from ..config.prompts import RAG_PROMPT
 from ..config.settings import settings
 from ..models.rag import RAGResponse
 from ..services.search import SearchService
@@ -15,14 +16,7 @@ class RAGService:
 
         context = "\n\n".join(result.text for result in search_results.results)
 
-        prompt = f"""Based on the following financial documents, answer the question.
-        
-        Context:
-        {context}
-        
-        Question: {query}
-        
-        Anser:"""
+        prompt = RAG_PROMPT.format(context=context, query=query)
 
         response = self.client.chat.completions.create(
             model=settings.groq_model,
@@ -36,5 +30,7 @@ class RAGService:
         ]
 
         return RAGResponse(
-            query=query, answer=str(response.choices[0].message.content), metadata=metadata
+            query=query,
+            answer=str(response.choices[0].message.content),
+            metadata=metadata,
         )
