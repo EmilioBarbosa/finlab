@@ -18,7 +18,7 @@ MAX_TOKENS = 300
 qdrant = QdrantClient(url=os.getenv("QDRANT_URL"), api_key=os.getenv("QDRANT_API_KEY"))
 
 news_client = NewsClient()
-news_data = news_client.fetch_news("AAPL", max_stories=10)
+news_data = news_client.fetch_news("MSFT", max_stories=10)
 
 chunker = SimpleChunker(max_tokens=MAX_TOKENS)
 

@@ -21,14 +21,16 @@ from ..models.agent import (
     SentimentAnalysis,
 )
 from ..services.search import SearchService
+from ..services.ticker_extractor import TickerExtractor
 
 
 class AgentService:
     def __init__(self, search_service: SearchService) -> None:
         self.search_service = search_service
         client = AsyncGroq(api_key=settings.groq_api_key)
-        self.client = instructor.from_groq(client, model=instructor.Mode.JSON) # type: ignore
-        
+        self.client = instructor.from_groq(client, model=instructor.Mode.JSON)  # type: ignore
+        self.ticker_extractor = TickerExtractor()
+
     def _run_queries(self, queries: list[str], limit: int, filter: dict | None = None):
         all_results = []
 
@@ -38,12 +40,12 @@ class AgentService:
 
         return "\n\n".join(all_results)
 
-    async def _generate_completion(self, prompt: str, response_model = None):
+    async def _generate_completion(self, prompt: str, response_model=None):
         return await self.client.chat.completions.create(
             model=settings.groq_model,
             messages=[{"role": "user", "content": prompt}],
             temperature=0,
-            response_model=response_model
+            response_model=response_model,
         )
 
     async def _analyze_fundamental(self, ticker: str, limit: int):
@@ -66,7 +68,12 @@ class AgentService:
         prompt = SENTIMENT_PROMPT.format(context=context)
         return await self._generate_completion(prompt, SentimentAnalysis)
 
-    async def analyze(self, ticker: str, limit: int = 3):
+    async def analyze(self, query: str, limit: int = 3):
+        ticker = self.ticker_extractor.extract_ticker(query)
+
+        if not ticker:
+            raise ValueError("Could not extract a valid ticker symbol from the query")
+
         fundamental_task = self._analyze_fundamental(ticker, limit)
         momentum_task = self._analyze_momentum(ticker, limit)
         sentiment_task = self._analyze_sentiment(ticker, limit)
@@ -83,7 +90,9 @@ class AgentService:
             sentiment=sentiment_analysis.model_dump_json(indent=2),
         )
 
-        final_recommendation = await self._generate_completion(aggregation_prompt, FinalRecommendation)
+        final_recommendation = await self._generate_completion(
+            aggregation_prompt, FinalRecommendation
+        )
 
         if (
             fundamental_analysis
@@ -92,6 +101,7 @@ class AgentService:
             and final_recommendation
         ):
             return AgentResponse(
+                query=query,
                 ticker=ticker,
                 fundamental_analysis=fundamental_analysis,
                 momentum_analysis=momentum_analysis,
