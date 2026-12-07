@@ -18,7 +18,7 @@ EMAIL = "emiliobarbos4@gmail.com"
 
 qdrant = QdrantClient(url=os.getenv("QDRANT_URL"), api_key=os.getenv("QDRANT_API_KEY"))
 
-qdrant.delete_collection(COLLECTION_NAME)
+#qdrant.delete_collection(COLLECTION_NAME)
 
 qdrant.create_collection(
     collection_name=COLLECTION_NAME,
